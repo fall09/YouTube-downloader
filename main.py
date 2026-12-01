@@ -6,36 +6,45 @@ from pathlib import Path
 
 from pytubefix import YouTube
 
-url = input("YouTube URL: ")
-yt = YouTube(url)
 
-# En yüksek çözünürlüklü, sadece görüntü içeren mp4 akışı
-video = (yt.streams.filter(adaptive=True, only_video=True, file_extension="mp4")
-         .order_by("resolution").desc().first())
-# En iyi ses akışı
-audio = yt.streams.get_audio_only()
+# ---------- Download logic ----------
+def download_video(url):
+    yt = YouTube(url)
 
-if video is None or audio is None:
-    print("Uygun akış bulunamadı:", yt.streams)
-else:
-    # proje klasörü / downloads
-    hedef_klasor = Path(__file__).parent / "downloads"
-    hedef_klasor.mkdir(exist_ok=True)
+    # Highest-resolution, video-only mp4 stream
+    video = (yt.streams.filter(adaptive=True, only_video=True, file_extension="mp4")
+             .order_by("resolution").desc().first())
+    # Best audio stream
+    audio = yt.streams.get_audio_only()
 
-    # dosya adında sorun çıkaran karakterleri temizle
-    baslik = re.sub(r'[\\/:*?"<>|]', "-", yt.title)
-    hedef_dosya = hedef_klasor / f"{date.today().isoformat()}_{baslik}.mp4"
+    if video is None or audio is None:
+        raise RuntimeError("No suitable stream found.")
 
-    # geçici dosyalar bu blok bitince otomatik silinir
-    with tempfile.TemporaryDirectory() as gecici:
-        video_yolu = video.download(output_path=gecici, filename="video.mp4")
-        ses_yolu = audio.download(output_path=gecici, filename="ses.m4a")
+    # project folder / downloads
+    output_dir = Path(__file__).parent / "downloads"
+    output_dir.mkdir(exist_ok=True)
+
+    # replace characters that are not allowed in file names
+    title = re.sub(r'[\\/:*?"<>|]', "-", yt.title)
+    output_file = output_dir / f"{date.today().isoformat()}_{title}.mp4"
+
+    # temporary files are deleted automatically when this block ends
+    with tempfile.TemporaryDirectory() as temp_dir:
+        video_path = video.download(output_path=temp_dir, filename="video.mp4")
+        audio_path = audio.download(output_path=temp_dir, filename="audio.m4a")
 
         subprocess.run(
             ["ffmpeg", "-y", "-loglevel", "error",
-             "-i", video_yolu, "-i", ses_yolu,
-             "-c", "copy", str(hedef_dosya)],
+             "-i", video_path, "-i", audio_path,
+             "-c", "copy", str(output_file)],
             check=True,
         )
 
-    print("İndirme tamamlandı:", hedef_dosya)
+    return output_file
+
+
+url = input("YouTube URL: ")
+try:
+    print("Download complete:", download_video(url))
+except Exception as error:
+    print("Download failed:", error)
