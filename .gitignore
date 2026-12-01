@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# PyCharm
+.idea/
+
+# macOS
+.DS_Store
+
+# indirilen videolar
+downloads/
+*.mp4
+*.m4a
